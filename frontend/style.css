@@ -1084,7 +1084,6 @@ input::placeholder {
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  height: calc(100vh - 120px);
 }
 .habits-header {
   display: flex;
@@ -1100,7 +1099,6 @@ input::placeholder {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 1.5rem;
-  overflow-y: auto;
 }
 .habit-card {
   background: var(--card-bg);

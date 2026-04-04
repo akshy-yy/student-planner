@@ -28,8 +28,8 @@ document.addEventListener('DOMContentLoaded', async () => {
            subjects = window.localStorage.getItem('simulatedSubjectsDB') ? JSON.parse(window.localStorage.getItem('simulatedSubjectsDB')) : [];
            sessions = window.localStorage.getItem('simulatedSessionsDB') ? JSON.parse(window.localStorage.getItem('simulatedSessionsDB')) : [];
            
-           // Extract tasks from simulated DB (it was structured by date)
-           const calDb = window.localStorage.getItem('simulatedDB') ? JSON.parse(window.localStorage.getItem('simulatedDB')) : {};
+           // Extract tasks from shared calendar DB
+           const calDb = window.localStorage.getItem('simulatedCalendarDB') ? JSON.parse(window.localStorage.getItem('simulatedCalendarDB')) : {};
            Object.keys(calDb).forEach(dateStr => {
               if(calDb[dateStr].tasks) {
                  calDb[dateStr].tasks.forEach(t => {

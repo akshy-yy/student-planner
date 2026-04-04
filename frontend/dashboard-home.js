@@ -34,47 +34,96 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // ── Best Habit Streak ───────────────────────────────────────────────────
-  const habitStreakDisplay = document.getElementById('habitStreakDisplay');
-  const habitNameDisplay   = document.getElementById('habitNameDisplay');
+  // ── Habits List on Dashboard ────────────────────────────────────────────
+  const dashHabitsList = document.getElementById('dashHabitsList');
 
-  const habitsRaw = window.localStorage.getItem('simulatedHabitsDB');
-  const logsRaw   = window.localStorage.getItem('simulatedHabitLogsDB');
+  const calcStreak = (habitId, habits, logs) => {
+    const dates = [...new Set(
+      logs.filter(l => l.habit_id === habitId).map(l => l.log_date)
+    )].sort((a, b) => new Date(b) - new Date(a));
 
-  if (habitsRaw && logsRaw) {
-    const habits = JSON.parse(habitsRaw);
-    const logs   = JSON.parse(logsRaw);
+    if (!dates.length) return 0;
+    const last  = new Date(dates[0] + 'T00:00:00');
+    const now   = new Date(); now.setHours(0,0,0,0);
+    if (Math.round((now - last) / 86400000) > 1) return 0;
 
-    const calcStreak = (habitId) => {
-      const dates = [...new Set(
-        logs.filter(l => l.habit_id === habitId).map(l => l.log_date)
-      )].sort((a, b) => new Date(b) - new Date(a));
+    let streak = 0;
+    let expected = new Date(dates[0] + 'T00:00:00');
+    for (const d of dates) {
+      if (new Date(d + 'T00:00:00').getTime() === expected.getTime()) {
+        streak++;
+        expected.setDate(expected.getDate() - 1);
+      } else break;
+    }
+    return streak;
+  };
 
-      if (!dates.length) return 0;
-      const last  = new Date(dates[0] + 'T00:00:00');
-      const today = new Date(); today.setHours(0,0,0,0);
-      if (Math.round((today - last) / 86400000) > 1) return 0;
+  const renderDashHabits = () => {
+    const habitsRaw = window.localStorage.getItem('simulatedHabitsDB');
+    const logsRaw   = window.localStorage.getItem('simulatedHabitLogsDB');
+    const habits = habitsRaw ? JSON.parse(habitsRaw) : [];
+    const logs   = logsRaw  ? JSON.parse(logsRaw)   : [];
 
-      let streak = 0;
-      let expected = new Date(dates[0] + 'T00:00:00');
-      for (const d of dates) {
-        if (new Date(d + 'T00:00:00').getTime() === expected.getTime()) {
-          streak++;
-          expected.setDate(expected.getDate() - 1);
-        } else break;
-      }
-      return streak;
-    };
+    if (!dashHabitsList) return;
 
-    let best = 0, bestName = 'No habits yet';
+    if (habits.length === 0) {
+      dashHabitsList.innerHTML = `<p style="color:var(--text-muted);">No habits yet. <a href="habits.html" style="color:var(--accent-primary);">Add your first habit →</a></p>`;
+      return;
+    }
+
+    dashHabitsList.innerHTML = '';
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:0.75rem;';
+
     habits.forEach(h => {
-      const s = calcStreak(h.id);
-      if (s > best) { best = s; bestName = h.title; }
+      const streak      = calcStreak(h.id, habits, logs);
+      const loggedToday = logs.some(l => l.habit_id === h.id && l.log_date === todayStr);
+
+      // Badge
+      let badge = '';
+      if (streak >= 100)      badge = '<span style="background:#FFD70020;color:#FFD700;border:1px solid #FFD70050;padding:0.1rem 0.4rem;border-radius:12px;font-size:0.7rem;font-weight:600;">🥇 Gold</span>';
+      else if (streak >= 50)  badge = '<span style="background:#C0C0C020;color:#C0C0C0;border:1px solid #C0C0C050;padding:0.1rem 0.4rem;border-radius:12px;font-size:0.7rem;font-weight:600;">🥈 Silver</span>';
+      else if (streak >= 21)  badge = '<span style="background:#CD7F3220;color:#CD7F32;border:1px solid #CD7F3250;padding:0.1rem 0.4rem;border-radius:12px;font-size:0.7rem;font-weight:600;">🥉 Bronze</span>';
+
+      const card = document.createElement('div');
+      card.style.cssText = 'display:flex;flex-direction:column;gap:0.5rem;padding:0.85rem 1rem;background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;transition:0.2s;';
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+          <span style="font-weight:600;font-size:0.95rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${h.title}">${h.title}</span>
+          <span style="font-size:1rem;font-weight:700;color:#ff9800;white-space:nowrap;">${streak} 🔥</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap;">
+            ${badge}
+            <span style="color:var(--text-muted);font-size:0.78rem;">${loggedToday ? '✅ Done today' : '⏳ Pending'}</span>
+          </div>
+          <button class="dash-log-btn" data-id="${h.id}"
+            style="background:${loggedToday ? 'var(--success)' : 'var(--accent-primary)'}; color:#fff; border:none; border-radius:8px; padding:0.25rem 0.7rem; font-size:0.8rem; cursor:${loggedToday ? 'default' : 'pointer'}; opacity:${loggedToday ? '0.7' : '1'}; white-space:nowrap;"
+            ${loggedToday ? 'disabled' : ''}>
+            ${loggedToday ? 'Logged ✓' : 'Log'}
+          </button>
+        </div>
+      `;
+
+      if (!loggedToday) {
+        const btn = card.querySelector('.dash-log-btn');
+        btn.addEventListener('click', () => {
+          const currentLogs = JSON.parse(window.localStorage.getItem('simulatedHabitLogsDB') || '[]');
+          currentLogs.push({ id: Date.now().toString(), habit_id: h.id, log_date: todayStr });
+          window.localStorage.setItem('simulatedHabitLogsDB', JSON.stringify(currentLogs));
+          if (window.showToast) window.showToast('Habit Logged! Keep the fire burning. 🔥', 'ph-fire');
+          renderDashHabits(); // re-render
+        });
+      }
+
+      grid.appendChild(card);
     });
 
-    habitStreakDisplay.textContent = best + ' 🔥';
-    habitNameDisplay.textContent   = best > 0 ? bestName : 'Start a habit to build your streak!';
-  }
+    dashHabitsList.appendChild(grid);
+  };
+
+  renderDashHabits();
 
   // ── Load Subjects into dropdown ─────────────────────────────────────────
   let subjects = [];
